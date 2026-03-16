@@ -5,6 +5,7 @@ import MarketplacePage from './pages/MarketplacePage.js';
 import CollectorMarketplacePage from './pages/CollectorMarketplacePage.js';
 import AdminMarketplacePage from './pages/AdminMarketplacePage.js';
 import AdminModulePage from './pages/AdminModulePage.js';
+import UserProfilePage from './pages/UserProfilePage.js';
 import ProtectedRoute from './components/ProtectedRoute.js';
 import AdminLayout from './components/AdminLayout.js';
 
@@ -76,6 +77,15 @@ export default function App() {
         element={
           <ProtectedRoute allowedTypes={['collector']}>
             <CollectorMarketplacePage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute>
+            <UserProfilePage />
           </ProtectedRoute>
         }
       />

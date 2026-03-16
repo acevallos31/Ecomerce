@@ -1,0 +1,8 @@
+{
+  "lock": false,
+  "nodeModulesDir": false,
+  "compilerOptions": {
+    "lib": ["deno.ns", "deno.unstable", "dom"],
+    "strict": true
+  }
+}

@@ -112,6 +112,12 @@ El servicio `api.ts` contiene métodos para:
 
 Ver `src/app/services/api.ts` para detalle completo.
 
+## Base de Datos (Supabase)
+
+- Migraciones iniciales disponibles en `supabase/migrations/`.
+- Guia de orden y criterios de seguridad en `supabase/README.md`.
+- Incluye base normalizada, permisos por accion, auditoria y politicas RLS.
+
 ## Próximos Pasos
 
 1. **Configurar Supabase**:

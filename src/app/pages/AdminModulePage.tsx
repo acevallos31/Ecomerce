@@ -57,6 +57,13 @@ export default function AdminModulePage() {
   const [filterRole, setFilterRole] = useState<'all' | AdminUserType>('all');
   const [updatingRoleId, setUpdatingRoleId] = useState<string | null>(null);
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [newUserName, setNewUserName] = useState('');
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [newUserPhone, setNewUserPhone] = useState('');
+  const [newUserAddress, setNewUserAddress] = useState('');
+  const [newUserType, setNewUserType] = useState<AdminUserType>('cliente');
 
   const [newRewardTitle, setNewRewardTitle] = useState('');
   const [newRewardDesc, setNewRewardDesc] = useState('');
@@ -65,6 +72,8 @@ export default function AdminModulePage() {
   const [creatingReward, setCreatingReward] = useState(false);
 
   const [selectedAdminId, setSelectedAdminId] = useState<string>('');
+  const [employeeCodeQuery, setEmployeeCodeQuery] = useState('');
+  const [showEmployeeOptions, setShowEmployeeOptions] = useState(false);
   const [permissionDraft, setPermissionDraft] = useState<AdminPermission[]>([]);
   const [savingPermissions, setSavingPermissions] = useState(false);
 
@@ -119,6 +128,20 @@ export default function AdminModulePage() {
 
   const adminUsers = useMemo(() => users.filter((item) => item.type === 'admin'), [users]);
 
+  const filteredAdminUsers = useMemo(() => {
+    const query = employeeCodeQuery.trim().toLowerCase();
+    if (!query) return adminUsers.slice(0, 25);
+
+    return adminUsers
+      .filter((item) => {
+        const code = String(item.id || '').toLowerCase();
+        const email = String(item.email || '').toLowerCase();
+        const name = String(item.name || '').toLowerCase();
+        return code.includes(query) || email.includes(query) || name.includes(query);
+      })
+      .slice(0, 25);
+  }, [adminUsers, employeeCodeQuery]);
+
   useEffect(() => {
     if (adminUsers.length === 0) {
       setSelectedAdminId('');
@@ -135,6 +158,18 @@ export default function AdminModulePage() {
     if (!selectedAdminId) return;
     setPermissionDraft(getAdminPermissionsForUserId(selectedAdminId));
   }, [selectedAdminId]);
+
+  useEffect(() => {
+    if (!selectedAdminId) {
+      setEmployeeCodeQuery('');
+      return;
+    }
+
+    const selectedAdmin = adminUsers.find((item) => item.id === selectedAdminId);
+    if (selectedAdmin) {
+      setEmployeeCodeQuery(selectedAdmin.id);
+    }
+  }, [adminUsers, selectedAdminId]);
 
   const userCountsByType = useMemo(() => {
     return users.reduce(
@@ -190,6 +225,49 @@ export default function AdminModulePage() {
       toast.error(error?.message || 'No se pudo eliminar el usuario');
     } finally {
       setDeletingUserId(null);
+    }
+  };
+
+  const handleCreateUser = async () => {
+    if (!canUpdateUserRole) {
+      toast.error('No tienes permiso para crear usuarios');
+      return;
+    }
+
+    if (!newUserName.trim() || !newUserEmail.trim() || !newUserPassword.trim()) {
+      toast.error('Nombre, email y contrasena son obligatorios');
+      return;
+    }
+
+    if (newUserPassword.length < 8) {
+      toast.error('La contrasena debe tener al menos 8 caracteres');
+      return;
+    }
+
+    try {
+      setCreatingUser(true);
+      await adminAPI.createUser({
+        name: newUserName.trim(),
+        email: newUserEmail.trim().toLowerCase(),
+        password: newUserPassword,
+        phone: newUserPhone.trim() || undefined,
+        address: newUserAddress.trim() || undefined,
+        type: newUserType,
+      });
+
+      setNewUserName('');
+      setNewUserEmail('');
+      setNewUserPassword('');
+      setNewUserPhone('');
+      setNewUserAddress('');
+      setNewUserType('cliente');
+
+      toast.success('Usuario creado exitosamente');
+      await loadAdminData();
+    } catch (error: any) {
+      toast.error(error?.message || 'No se pudo crear el usuario');
+    } finally {
+      setCreatingUser(false);
     }
   };
 
@@ -261,6 +339,23 @@ export default function AdminModulePage() {
     } finally {
       setSavingPermissions(false);
     }
+  };
+
+  const handleEmployeeCodeInput = (value: string) => {
+    setEmployeeCodeQuery(value);
+    setShowEmployeeOptions(true);
+
+    const exactMatch = adminUsers.find((item) => item.id.toLowerCase() === value.trim().toLowerCase());
+    if (exactMatch) {
+      setSelectedAdminId(exactMatch.id);
+    }
+  };
+
+  const handleEmployeeOptionSelect = (adminId: string) => {
+    setSelectedAdminId(adminId);
+    const selectedAdmin = adminUsers.find((item) => item.id === adminId);
+    setEmployeeCodeQuery(selectedAdmin?.id || adminId);
+    setShowEmployeeOptions(false);
   };
 
   if (loading) {
@@ -360,6 +455,83 @@ export default function AdminModulePage() {
 
         {canViewUsers && (
           <TabsContent value="usuarios" className="space-y-4">
+            {canUpdateUserRole && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Crear usuario administrativo o operativo</CardTitle>
+                  <CardDescription>
+                    Registra cuentas desde el sistema para administradores, recolectores, generadores o clientes.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-3 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="new-user-name">Nombre completo</Label>
+                    <Input
+                      id="new-user-name"
+                      value={newUserName}
+                      onChange={(e) => setNewUserName(e.target.value)}
+                      placeholder="Ejemplo: Ana Cevallos"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="new-user-email">Email</Label>
+                    <Input
+                      id="new-user-email"
+                      type="email"
+                      value={newUserEmail}
+                      onChange={(e) => setNewUserEmail(e.target.value)}
+                      placeholder="usuario@dominio.com"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="new-user-password">Contrasena inicial</Label>
+                    <Input
+                      id="new-user-password"
+                      type="password"
+                      value={newUserPassword}
+                      onChange={(e) => setNewUserPassword(e.target.value)}
+                      placeholder="Minimo 8 caracteres"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="new-user-type">Tipo de usuario</Label>
+                    <select
+                      id="new-user-type"
+                      value={newUserType}
+                      onChange={(e) => setNewUserType(e.target.value as AdminUserType)}
+                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    >
+                      <option value="admin">Administrador</option>
+                      <option value="collector">Recolector</option>
+                      <option value="generator">Generador</option>
+                      <option value="cliente">Cliente</option>
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="new-user-phone">Telefono (opcional)</Label>
+                    <Input
+                      id="new-user-phone"
+                      value={newUserPhone}
+                      onChange={(e) => setNewUserPhone(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="new-user-address">Direccion (opcional)</Label>
+                    <Input
+                      id="new-user-address"
+                      value={newUserAddress}
+                      onChange={(e) => setNewUserAddress(e.target.value)}
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <Button onClick={() => void handleCreateUser()} disabled={creatingUser}>
+                      {creatingUser ? 'Creando usuario...' : 'Crear usuario'}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             <Card>
               <CardHeader className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
@@ -516,18 +688,46 @@ export default function AdminModulePage() {
               <CardContent className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="admin-selector">Administrador</Label>
-                  <select
-                    id="admin-selector"
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    value={selectedAdminId}
-                    onChange={(e) => setSelectedAdminId(e.target.value)}
-                  >
-                    {adminUsers.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name || item.email || item.id}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <Input
+                      id="admin-selector"
+                      value={employeeCodeQuery}
+                      onChange={(e) => handleEmployeeCodeInput(e.target.value)}
+                      onFocus={() => setShowEmployeeOptions(true)}
+                      onBlur={() => setTimeout(() => setShowEmployeeOptions(false), 120)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && filteredAdminUsers.length > 0) {
+                          e.preventDefault();
+                          handleEmployeeOptionSelect(filteredAdminUsers[0].id);
+                        }
+                      }}
+                      placeholder="Ingresa codigo de empleado"
+                    />
+
+                    {showEmployeeOptions && (
+                      <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border border-input bg-background shadow-md">
+                        {filteredAdminUsers.length === 0 ? (
+                          <p className="px-3 py-2 text-sm text-muted-foreground">Sin coincidencias</p>
+                        ) : (
+                          filteredAdminUsers.map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left text-sm last:border-b-0 hover:bg-muted"
+                              onClick={() => handleEmployeeOptionSelect(item.id)}
+                            >
+                              <span className="font-medium">{item.name || 'Sin nombre'}</span>
+                              <span className="text-xs text-muted-foreground">Codigo: {item.id}</span>
+                              <span className="text-xs text-muted-foreground">{item.email || 'Sin email'}</span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Escribe el codigo del empleado y selecciona de la lista filtrada.
+                  </p>
                 </div>
 
                 {Object.entries(permissionsByModule).map(([module, modulePermissions]) => (

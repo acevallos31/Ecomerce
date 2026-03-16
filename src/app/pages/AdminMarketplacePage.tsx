@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { useAuth } from '../contexts/AuthContext.js';
-import { marketplaceAPI, paymentsAPI } from '../services/api.js';
+import { marketplaceAPI } from '../services/api.js';
 import type { MarketplaceOrder, MarketplaceProduct } from '../mockData.js';
 import { Card } from '../components/ui/card.js';
 import { Button } from '../components/ui/button.js';
@@ -38,7 +38,7 @@ const defaultForm = {
   photoUrl: '',
 };
 
-const defaultAllowedTireTypes = ['Automóvil', 'Motocicleta', 'Camión', 'Bicicleta', 'Autobús'];
+const defaultAllowedTireTypes = ['Electrónica', 'Hogar', 'Moda', 'Deportes', 'Coleccionables', 'Repuestos'];
 const defaultAllowedSaleConditions = ['excelente', 'buena'];
 
 export default function AdminMarketplacePage() {
@@ -74,31 +74,15 @@ export default function AdminMarketplacePage() {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [productsData, ordersData, options, collectorRates] = await Promise.all([
+      const [productsData, ordersData, options] = await Promise.all([
         marketplaceAPI.adminGetProducts(),
         marketplaceAPI.adminGetOrders(),
         marketplaceAPI.getFulfillmentOptions(),
-        paymentsAPI.getCollectorRates(),
       ]);
       setProducts(productsData || []);
       setOrders(ordersData || []);
       setCollectors(options.collectors || []);
       setPoints(options.points || []);
-
-      const activeRates = Array.isArray(collectorRates)
-        ? collectorRates.filter((rate) => rate?.isActive !== false)
-        : [];
-
-      const typesFromDb = [...new Set(activeRates.map((rate: any) => String(rate?.tireType || '').trim()).filter(Boolean))];
-      const conditionsFromDb = [...new Set(activeRates.map((rate: any) => String(rate?.tireCondition || '').trim().toLowerCase()).filter(Boolean))]
-        .filter((condition) => ['excelente', 'buena'].includes(condition));
-
-      if (typesFromDb.length > 0) {
-        setAllowedTireTypes(typesFromDb);
-      }
-      if (conditionsFromDb.length > 0) {
-        setAllowedSaleConditions(conditionsFromDb);
-      }
     } catch (error: any) {
       toast.error(error.message || 'No se pudo cargar marketplace admin');
     } finally {
@@ -316,7 +300,7 @@ export default function AdminMarketplacePage() {
                     <Input value={form.name} onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, name: e.target.value })} />
                   </div>
                   <div className="space-y-1">
-                    <Label>Tipo de llanta</Label>
+                    <Label>Categoría</Label>
                     <select
                       className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
                       value={form.tireType}
@@ -328,7 +312,7 @@ export default function AdminMarketplacePage() {
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <Label>Condición</Label>
+                    <Label>Estado del producto</Label>
                     <select
                       className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
                       value={form.tireCondition}
@@ -517,7 +501,7 @@ export default function AdminMarketplacePage() {
                             <Input value={form.name} onChange={(e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, name: e.target.value })} />
                           </div>
                           <div className="space-y-1">
-                            <Label>Tipo de llanta</Label>
+                            <Label>Categoría</Label>
                             <select
                               className="w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
                               value={form.tireType}

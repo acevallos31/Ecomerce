@@ -45,6 +45,9 @@ const REFRESH_TOKEN_KEY = 'ecolant_refresh_token';
 const USER_KEY = 'ecolant_user';
 export const ANALYTICS_SESSION_ID_KEY = 'ecolant_session_id';
 
+const isJwtToken = (value: string | null | undefined) =>
+  Boolean(value && value.split('.').length === 3);
+
 const getAnalyticsUserType = () => {
   try {
     const raw = localStorage.getItem(USER_KEY);
@@ -226,9 +229,22 @@ export const authAPI = {
   },
   
   async getSession() {
+    const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+
+    // Avoid noisy 401s when storage has stale/non-JWT values.
+    if (!isJwtToken(accessToken)) {
+      localStorage.removeItem(ACCESS_TOKEN_KEY);
+      localStorage.removeItem(REFRESH_TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      return null;
+    }
+
     const response = await fetch(`${API_BASE_URL}/auth/session`, {
       method: 'GET',
-      headers: getAuthHeaders(true),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${accessToken}`,
+      },
     });
     
     const result = await parseResponseBody(response);
@@ -363,7 +379,7 @@ export const authAPI = {
   },
   
   isAuthenticated(): boolean {
-    return !!localStorage.getItem(ACCESS_TOKEN_KEY);
+    return isJwtToken(localStorage.getItem(ACCESS_TOKEN_KEY));
   },
 };
 

@@ -2,7 +2,7 @@ import { useMemo, useState, type ComponentType } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Button } from './ui/button.js';
 import { useAuth } from '../contexts/AuthContext.js';
-import { LayoutDashboard, Store, Menu, X, ShieldCheck, LogOut } from 'lucide-react';
+import { LayoutDashboard, Store, Menu, X, ShieldCheck, LogOut, UserCircle2 } from 'lucide-react';
 
 interface MenuItem {
   to: string;
@@ -47,7 +47,7 @@ export default function AdminLayout() {
       <div className="md:hidden sticky top-0 z-40 bg-slate-900 text-white px-4 py-3 flex items-center justify-between border-b border-slate-700">
         <div className="flex items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-cyan-300" />
-          <span className="font-semibold">Admin EcolLant</span>
+          <span className="font-semibold">Admin Ecomerce</span>
         </div>
         <Button variant="outline" className="border-slate-600 text-white bg-transparent" onClick={() => setMobileOpen((prev) => !prev)}>
           {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -66,7 +66,7 @@ export default function AdminLayout() {
               <p className="text-xs uppercase tracking-wide text-slate-400">Administracion</p>
               <h1 className="text-lg font-semibold mt-1 flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-cyan-300" />
-                EcolLant Control
+                Ecomerce Control
               </h1>
               <p className="text-xs text-slate-400 mt-2">{user?.name || 'Administrador'}</p>
               <p className="text-xs text-slate-500">{user?.email || 'Sin correo'}</p>
@@ -103,6 +103,13 @@ export default function AdminLayout() {
             </nav>
 
             <div className="p-3 border-t border-slate-800">
+              <Button
+                variant="outline"
+                className="w-full mb-2 border-slate-600 text-slate-100 bg-transparent hover:bg-slate-800"
+                onClick={() => navigate('/profile')}
+              >
+                <UserCircle2 className="w-4 h-4 mr-2" /> Mi perfil
+              </Button>
               <Button variant="destructive" className="w-full" onClick={() => void handleSignout()}>
                 <LogOut className="w-4 h-4 mr-2" /> Cerrar sesion
               </Button>

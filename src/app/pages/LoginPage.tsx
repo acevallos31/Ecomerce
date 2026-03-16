@@ -15,7 +15,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [type, setType] = useState<'cliente' | 'collector' | 'admin'>('cliente');
+  const [type, setType] = useState<'cliente' | 'collector' | 'generator'>('cliente');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,7 +84,7 @@ export default function LoginPage() {
                   >
                     <option value="cliente">Cliente</option>
                     <option value="collector">Recolector</option>
-                    <option value="admin">Administrador</option>
+                    <option value="generator">Generador</option>
                   </select>
                 </div>
               </>
@@ -129,7 +129,7 @@ export default function LoginPage() {
             <p className="font-semibold mb-2">Credenciales demo:</p>
             <p>Cliente: cliente@test.com / 123456</p>
             <p>Recolector: collector@test.com / 123456</p>
-            <p>Admin: admin@test.com / 123456</p>
+            <p>Administrador: se crea desde el panel administrativo.</p>
           </div>
         </CardContent>
       </Card>

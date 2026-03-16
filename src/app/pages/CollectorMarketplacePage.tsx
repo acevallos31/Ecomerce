@@ -8,7 +8,7 @@ import { Card } from '../components/ui/card.js';
 import { Button } from '../components/ui/button.js';
 import { Badge } from '../components/ui/badge.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs.js';
-import { Loader2, Truck, PackageCheck, CheckCircle2 } from 'lucide-react';
+import { Loader2, Truck, PackageCheck, CheckCircle2, UserCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const marketplaceStatusLabel: Record<string, string> = {
@@ -159,8 +159,19 @@ export default function CollectorMarketplacePage() {
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
       <div className="bg-gradient-to-r from-emerald-800 to-green-600 text-white p-6 rounded-b-3xl">
-        <h1 className="text-2xl font-bold flex items-center gap-2"><Truck className="w-6 h-6" /> Entregas Marketplace</h1>
-        <p className="text-sm text-emerald-100 mt-1">Flujo recolector: disponible, pendiente, en ruta, recogido, entregado.</p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold flex items-center gap-2"><Truck className="w-6 h-6" /> Entregas Marketplace</h1>
+            <p className="text-sm text-emerald-100 mt-1">Flujo recolector: disponible, pendiente, en ruta, recogido, entregado.</p>
+          </div>
+          <button
+            onClick={() => navigate('/profile')}
+            className="bg-white/20 hover:bg-white/30 text-white p-2 rounded-lg transition"
+            title="Mi perfil"
+          >
+            <UserCircle2 className="w-5 h-5" />
+          </button>
+        </div>
       </div>
 
       <div className="p-4 space-y-4">

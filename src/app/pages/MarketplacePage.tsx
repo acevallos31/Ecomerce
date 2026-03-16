@@ -11,7 +11,7 @@ import { Label } from '../components/ui/label.js';
 import { Textarea } from '../components/ui/textarea.js';
 import { Badge } from '../components/ui/badge.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs.js';
-import { Loader2, ShoppingCart, Store, Truck, MapPin, Plus, Minus, X, ChevronLeft, Info, Download, CheckCircle2 } from 'lucide-react';
+import { Loader2, ShoppingCart, Store, Truck, MapPin, Plus, Minus, X, ChevronLeft, Info, Download, CheckCircle2, UserCircle2, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
 
 const marketplaceStatusLabel: Record<string, string> = {
@@ -31,9 +31,58 @@ type CartItem = {
   quantity: number;
 };
 
+const PAYMENT_COOKIE_NAME = 'ecom_demo_payment';
+
+const readCookieValue = (name: string) => {
+  const key = `${name}=`;
+  const parts = document.cookie.split('; ').find((item) => item.startsWith(key));
+  return parts ? decodeURIComponent(parts.slice(key.length)) : '';
+};
+
+const writePaymentDemoCookie = (payload: Record<string, string>) => {
+  const value = encodeURIComponent(JSON.stringify(payload));
+  const securePart = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${PAYMENT_COOKIE_NAME}=${value}; Max-Age=120; Path=/; SameSite=Strict${securePart}`;
+};
+
+const destroyPaymentDemoCookie = () => {
+  document.cookie = `${PAYMENT_COOKIE_NAME}=; Max-Age=0; Path=/; SameSite=Strict`;
+};
+
+const getPaymentCookieSnapshot = (stage: string) => {
+  const value = readCookieValue(PAYMENT_COOKIE_NAME);
+  return {
+    stage,
+    exists: value.length > 0,
+    value: value || '(vacía)',
+    rawCookieString: document.cookie || '(sin cookies visibles)',
+  };
+};
+
+const logPaymentCookieSnapshot = (stage: string) => {
+  const snapshot = getPaymentCookieSnapshot(stage);
+  console.table([snapshot]);
+  return snapshot;
+};
+
+const sanitizeCardHolder = (value: string) =>
+  value.replace(/[^a-zA-Z\s]/g, '').replace(/\s+/g, ' ').slice(0, 50);
+
+const sanitizeCardNumber = (value: string) => value.replace(/\D/g, '').slice(0, 16);
+
+const formatCardNumber = (digits: string) => digits.replace(/(.{4})/g, '$1 ').trim();
+
+const sanitizeExpiry = (value: string) => {
+  const digits = value.replace(/\D/g, '').slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+};
+
+const sanitizeCvv = (value: string) => value.replace(/\D/g, '').slice(0, 4);
+
 export default function MarketplacePage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, signout } = useAuth();
   const [products, setProducts] = useState<MarketplaceProduct[]>([]);
   const [orders, setOrders] = useState<MarketplaceOrder[]>([]);
   const [collectors, setCollectors] = useState<Array<{ id: string; name: string; phone?: string }>>([]);
@@ -49,10 +98,19 @@ export default function MarketplacePage() {
   const [collectorId, setCollectorId] = useState('');
   const [pointId, setPointId] = useState('');
   const [notes, setNotes] = useState('');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardHolder, setCardHolder] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvv, setCardCvv] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
 
   const isClient = user?.type === 'cliente';
+
+  const handleSignout = async () => {
+    await signout();
+    navigate('/', { replace: true });
+  };
 
   const cartRows = useMemo(() => {
     return cart.map((line) => {
@@ -225,9 +283,50 @@ export default function MarketplacePage() {
       return;
     }
 
+    const normalizedCard = cardNumber.replace(/\D/g, '');
+    const normalizedExpiry = cardExpiry.replace(/\D/g, '');
+    if (normalizedCard.length !== 16 || normalizedExpiry.length !== 4 || cardCvv.trim().length < 3) {
+      toast.error('Completa los datos de tarjeta para la demostración');
+      return;
+    }
+
+    const txId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const last4 = normalizedCard.slice(-4);
+    const token = typeof crypto?.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+    logPaymentCookieSnapshot('antes_de_crear_cookie');
+
+    // Simulación demo: solo se guarda metadata mínima temporal en cookie.
+    writePaymentDemoCookie({
+      txId,
+      token,
+      holder: cardHolder.trim(),
+      last4,
+      exp: cardExpiry.trim(),
+      createdAt: new Date().toISOString(),
+    });
+
+    console.group(`[PAYMENT_DEMO] ${txId}`);
+    console.info('Cookie creada (temporal):', readCookieValue(PAYMENT_COOKIE_NAME));
+    logPaymentCookieSnapshot('cookie_activa');
+    console.info('Estado transacción: iniciada');
+
+    if (!cardHolder.trim()) {
+      console.warn('Estado transacción: rollback/error');
+      console.info('Motivo: validación del procesador rechazada por titular vacío');
+      destroyPaymentDemoCookie();
+      console.info('Cookie destruida por error:', readCookieValue(PAYMENT_COOKIE_NAME) || '(vacía)');
+      logPaymentCookieSnapshot('despues_de_rollback');
+      console.groupEnd();
+      toast.error('Demostración de rollback: el titular no puede ir vacío');
+      return;
+    }
+
     try {
       setSubmitting(true);
-      await marketplaceAPI.createOrder({
+      const order = await marketplaceAPI.createOrder({
         cartItems: cartRows.map((item) => ({ productId: item.product.id, quantity: item.quantity })),
         fulfillmentType,
         collectorId: fulfillmentType === 'collector' ? (collectorId || undefined) : undefined,
@@ -235,12 +334,29 @@ export default function MarketplacePage() {
         notes,
       });
 
+      console.info('Estado transacción: commit OK', { orderId: order.id });
+
       toast.success('¡Compra registrada correctamente!');
       setCart([]);
       setNotes('');
       setCartOpen(false);
+      setCardNumber('');
+      setCardHolder('');
+      setCardExpiry('');
+      setCardCvv('');
+
+      destroyPaymentDemoCookie();
+      console.info('Cookie destruida post-commit:', readCookieValue(PAYMENT_COOKIE_NAME) || '(vacía)');
+      logPaymentCookieSnapshot('despues_de_commit');
+      console.groupEnd();
+
       await loadData();
     } catch (error: any) {
+      destroyPaymentDemoCookie();
+      console.warn('Estado transacción: rollback/error');
+      console.info('Cookie destruida por error:', readCookieValue(PAYMENT_COOKIE_NAME) || '(vacía)');
+      logPaymentCookieSnapshot('despues_de_error');
+      console.groupEnd();
       toast.error(error.message || 'No se pudo completar la compra');
     } finally {
       setSubmitting(false);
@@ -265,20 +381,36 @@ export default function MarketplacePage() {
       <div className="bg-gradient-to-r from-sky-900 via-blue-700 to-cyan-600 text-white p-6 rounded-b-3xl sticky top-0 z-40">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2"><Store className="w-6 h-6" /> LLantas Marketplace</h1>
+            <h1 className="text-2xl font-bold flex items-center gap-2"><Store className="w-6 h-6" /> Ecomerce Marketplace</h1>
             <p className="text-sm text-sky-100 mt-1">Compra directamente desde centros de acopio</p>
           </div>
-          <button
-            onClick={() => setCartOpen(true)}
-            className="relative bg-white/20 hover:bg-white/30 text-white p-3 rounded-lg transition"
-          >
-            <ShoppingCart className="w-6 h-6" />
-            {cartCount > 0 && (
-              <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center">
-                {cartCount}
-              </span>
-            )}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => navigate('/profile')}
+              className="bg-white/20 hover:bg-white/30 text-white p-3 rounded-lg transition"
+              title="Mi perfil"
+            >
+              <UserCircle2 className="w-6 h-6" />
+            </button>
+            <button
+              onClick={() => void handleSignout()}
+              className="bg-white/20 hover:bg-red-500/70 text-white p-3 rounded-lg transition"
+              title="Cerrar sesion"
+            >
+              <LogOut className="w-6 h-6" />
+            </button>
+            <button
+              onClick={() => setCartOpen(true)}
+              className="relative bg-white/20 hover:bg-white/30 text-white p-3 rounded-lg transition"
+            >
+              <ShoppingCart className="w-6 h-6" />
+              {cartCount > 0 && (
+                <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -685,6 +817,60 @@ export default function MarketplacePage() {
                     placeholder="Instrucciones especiales..."
                     className="text-sm"
                   />
+                </div>
+
+                {/* Pago demo */}
+                <div className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
+                  <p className="text-xs font-semibold text-slate-700">Pago (demostración)</p>
+                  <p className="text-[11px] text-slate-500">
+                    Para la demo se crea una cookie temporal con metadata tokenizada y se destruye al confirmar la transacción.
+                  </p>
+
+                  <div className="grid gap-2 md:grid-cols-2">
+                    <div className="space-y-1 md:col-span-2">
+                      <Label className="text-xs">Titular</Label>
+                      <Input
+                        value={cardHolder}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => setCardHolder(sanitizeCardHolder(e.target.value))}
+                        placeholder="Nombre del titular"
+                        className="h-9 text-sm"
+                        maxLength={50}
+                      />
+                    </div>
+                    <div className="space-y-1 md:col-span-2">
+                      <Label className="text-xs">Numero de tarjeta</Label>
+                      <Input
+                        value={formatCardNumber(cardNumber)}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => setCardNumber(sanitizeCardNumber(e.target.value))}
+                        placeholder="4111 1111 1111 1111"
+                        className="h-9 text-sm"
+                        inputMode="numeric"
+                        maxLength={19}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Expiración</Label>
+                      <Input
+                        value={cardExpiry}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => setCardExpiry(sanitizeExpiry(e.target.value))}
+                        placeholder="MM/YY"
+                        className="h-9 text-sm"
+                        inputMode="numeric"
+                        maxLength={5}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">CVV</Label>
+                      <Input
+                        value={cardCvv}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) => setCardCvv(sanitizeCvv(e.target.value))}
+                        placeholder="123"
+                        className="h-9 text-sm"
+                        inputMode="numeric"
+                        maxLength={4}
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {/* Botón checkout */}
