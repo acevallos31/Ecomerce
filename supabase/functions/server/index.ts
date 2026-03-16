@@ -92,6 +92,7 @@ const mapMarketplaceOrder = (o: any) => ({
   collectorName: o.collector_name || null,
   pointId: o.point_id || null,
   pointName: o.point_name || null,
+  cardLast4: o.card_last4 || undefined,
   notes: o.notes || undefined,
   createdAt: o.created_at,
   updatedAt: o.updated_at,
@@ -559,6 +560,11 @@ Deno.serve(async (req: Request) => {
       const collectorId = body?.collectorId ? String(body.collectorId) : null;
       const pointId = body?.pointId ? String(body.pointId) : null;
       const notes = body?.notes ? String(body.notes) : null;
+      const cardLast4 = body?.cardLast4 ? String(body.cardLast4).trim() : null;
+
+      if (cardLast4 && !/^\d{4}$/.test(cardLast4)) {
+        return json(400, { error: 'cardLast4 debe contener exactamente 4 digitos' }, origin);
+      }
 
       // Validate point selection upfront
       if (fulfillmentType === 'point' && !pointId) {
@@ -585,6 +591,7 @@ Deno.serve(async (req: Request) => {
           p_collector_id: collectorId,
           p_point_id: pointId,
           p_notes: notes,
+          p_card_last4: cardLast4,
         });
 
         if (error) return json(400, { error: 'No se pudo crear la orden', details: error.message }, origin);
@@ -610,6 +617,7 @@ Deno.serve(async (req: Request) => {
         p_collector_id: collectorId,
         p_point_id: pointId,
         p_notes: notes,
+        p_card_last4: cardLast4,
       });
 
       if (error) return json(400, { error: 'No se pudo crear orden', details: error.message }, origin);

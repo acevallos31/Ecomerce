@@ -727,6 +727,7 @@ export const marketplaceAPI = {
     collectorId?: string;
     pointId?: string;
     notes?: string;
+    cardLast4?: string;
   }): Promise<MarketplaceOrder> {
     const response = await fetch(`${API_BASE_URL}/marketplace/orders`, {
       method: 'POST',

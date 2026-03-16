@@ -332,6 +332,7 @@ export default function MarketplacePage() {
         collectorId: fulfillmentType === 'collector' ? (collectorId || undefined) : undefined,
         pointId: fulfillmentType === 'point' ? pointId : undefined,
         notes,
+        cardLast4: last4,
       });
 
       console.info('Estado transacción: commit OK', { orderId: order.id });

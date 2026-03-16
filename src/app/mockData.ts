@@ -69,6 +69,7 @@ export interface MarketplaceOrder {
   preferredCollectorId?: string | null;
   pointId?: string | null;
   pointName?: string | null;
+  cardLast4?: string;
   pickupReceipt?: {
     code: string;
     createdAt: string;
