@@ -250,8 +250,8 @@ Deno.serve(async (req: Request) => {
       if (!email || !password || !name) {
         return json(400, { error: 'email, password y name son obligatorios' }, origin);
       }
-      if (password.length < 8) {
-        return json(400, { error: 'La contrasena debe tener al menos 8 caracteres' }, origin);
+      if (password.length < 6) {
+        return json(400, { error: 'La contrasena debe tener al menos 6 caracteres' }, origin);
       }
 
       const type = ['cliente', 'collector', 'generator'].includes(requestedType)
@@ -407,8 +407,8 @@ Deno.serve(async (req: Request) => {
       if (!currentPassword || !newPassword) {
         return json(400, { error: 'currentPassword y newPassword son obligatorios' }, origin);
       }
-      if (newPassword.length < 8) {
-        return json(400, { error: 'La nueva contrasena debe tener al menos 8 caracteres' }, origin);
+      if (newPassword.length < 6) {
+        return json(400, { error: 'La nueva contrasena debe tener al menos 6 caracteres' }, origin);
       }
       if (currentPassword === newPassword) {
         return json(400, { error: 'La nueva contrasena no puede ser igual a la actual' }, origin);
